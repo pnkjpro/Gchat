@@ -38,4 +38,9 @@ class Conversation extends Model
     {
         return $this->hasMany(Message::class);
     }
+
+    public function documents(): HasMany
+    {
+        return $this->hasMany(Document::class);
+    }
 }

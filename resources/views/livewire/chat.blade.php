@@ -30,7 +30,7 @@
             @if ($mode === 'm2')
                 <div class="shelf-heading"><div><span class="eyebrow">A FEW THINGS TO KEEP</span><h3>Your shelf</h3></div><button type="button" class="button" wire:click="concealHistory">Back to now <span aria-hidden="true">↗</span></button></div>
                 <nav class="library-tabs" aria-label="Saved items">
-                    @foreach (['history' => 'Conversation', 'media' => 'Media & files', 'links' => 'Links', 'pinned' => 'Pinned', 'todos' => 'To-do'] as $value => $label)<button type="button" wire:click="selectLibraryTab('{{ $value }}')" class="{{ $libraryTab === $value ? 'active' : '' }}" aria-pressed="{{ $libraryTab === $value ? 'true' : 'false' }}">{{ $label }}</button>@endforeach
+                    @foreach (['history' => 'Conversation', 'media' => 'Media & files', 'links' => 'Links', 'pinned' => 'Pinned', 'todos' => 'To-do', 'documents' => 'Documents'] as $value => $label)<button type="button" wire:click="selectLibraryTab('{{ $value }}')" class="{{ $libraryTab === $value ? 'active' : '' }}" aria-pressed="{{ $libraryTab === $value ? 'true' : 'false' }}">{{ $label }}</button>@endforeach
                 </nav>
             @else
                 <div class="now-bar"><span><span class="mode-dot"></span> In the moment</span><span>A little hello, here for {{ $lifetime }} seconds.</span></div>
@@ -39,6 +39,9 @@
             @if ($notice)<div class="success-notice" role="status">{{ $notice }}</div>@endif
             @error('messageAction')<div class="error-notice" role="alert">{{ $message }}</div>@enderror
             @error('nudge')<div class="error-notice" role="alert">{{ $message }}</div>@enderror
+            @if ($mode === 'm2' && $libraryTab === 'documents')
+                <livewire:document-workspace :conversation-id="$conversationId" :key="'documents-'.$conversationId" />
+            @else
             <div class="message-scroller {{ $mode === 'm2' && $libraryTab === 'media' ? 'media-grid' : '' }}" wire:key="thread-{{ $conversationId }}-{{ $mode }}-{{ $libraryTab }}"
                 x-data="{ observer: null, destroy() { this.observer?.disconnect() } }"
                 x-init="$nextTick(() => { $el.scrollTop = $el.scrollHeight }); observer = new MutationObserver(() => { if ($el.scrollHeight - $el.scrollTop - $el.clientHeight < 250) $el.scrollTop = $el.scrollHeight }); observer.observe($el, { childList: true, subtree: true })"
@@ -59,6 +62,7 @@
                 @error('attachment')<p class="error" role="alert">{{ $message }}</p>@enderror
                 <div class="composer-footnote"><span>Files up to 5 MB · Ctrl / ⌘ + Enter to send</span><span>{{ $mode === 'm1' ? 'A moment, just now.' : 'On your shelf.' }}</span></div>
             </form>
+            @endif
         @else
             <div class="welcome-panel"><span class="eyebrow">GOOD COMPANY. A LITTLE PLAY.</span><div class="welcome-art" aria-hidden="true"><span class="bubble-one">♞ your move.</span><span class="bubble-two">⚄ game on.</span><span class="spark">✳</span></div><h2>A little space<br>for the good stuff.</h2><p>A quick hello. A friendly game. An unexpected smile.<br>Choose someone from your circle and settle in.</p><div class="welcome-games"><span>♞ Chess</span><span>⚄ Ludo</span><span>✳ Catch up</span></div></div>
         @endif

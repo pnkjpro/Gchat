@@ -113,7 +113,7 @@ class Chat extends Component
     public function selectLibraryTab(string $tab): void
     {
         abort_unless($this->historyUnlocked && $this->mode === 'm2', 403);
-        abort_unless(in_array($tab, ['history', 'media', 'links', 'pinned', 'todos'], true), 422);
+        abort_unless(in_array($tab, ['history', 'media', 'links', 'pinned', 'todos', 'documents'], true), 422);
         $this->libraryTab = $tab;
         $this->resetPage();
     }
@@ -282,7 +282,7 @@ class Chat extends Component
         $history = null;
         $messages = collect();
 
-        if ($conversation) {
+        if ($conversation && $this->libraryTab !== 'documents') {
             $query = $conversation->messages()->visibleTo(Auth::id())
                 ->with(['user', 'todos' => fn ($todos) => $todos->visibleTo(Auth::id())->orderBy('id')])->orderByDesc('id');
             if ($this->mode === 'm1') {
