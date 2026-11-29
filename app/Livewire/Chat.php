@@ -4,6 +4,7 @@ namespace App\Livewire;
 
 use App\Models\Conversation;
 use App\Models\Message;
+use App\Models\MessageTodo;
 use App\Models\User;
 use App\Notifications\ConversationNudge;
 use Illuminate\Contracts\View\View;
@@ -112,7 +113,7 @@ class Chat extends Component
     public function selectLibraryTab(string $tab): void
     {
         abort_unless($this->historyUnlocked && $this->mode === 'm2', 403);
-        abort_unless(in_array($tab, ['history', 'media', 'links', 'pinned'], true), 422);
+        abort_unless(in_array($tab, ['history', 'media', 'links', 'pinned', 'todos'], true), 422);
         $this->libraryTab = $tab;
         $this->resetPage();
     }
@@ -120,8 +121,71 @@ class Chat extends Component
     public function togglePin(int $id): void
     {
         abort_unless($this->historyUnlocked && $this->mode === 'm2', 403);
-        $message = $this->activeConversation()->messages()->findOrFail($id);
+        $message = $this->activeConversation()->messages()->visibleTo(Auth::id())->findOrFail($id);
         $message->update(['pinned_at' => $message->pinned_at ? null : now()]);
+    }
+
+    public function deleteMessage(int $id, string $scope): void
+    {
+        abort_unless(in_array($scope, ['me', 'both'], true), 422);
+        $conversation = $this->activeConversation();
+        $this->resetValidation('messageAction');
+
+        DB::transaction(function () use ($conversation, $id, $scope): void {
+            $message = $conversation->messages()->visibleTo(Auth::id())->lockForUpdate()->findOrFail($id);
+            abort_if($scope === 'both' && $message->user_id !== Auth::id(), 403);
+
+            $deletePermanently = $scope === 'both' || $message->hiddenForUsers()->exists();
+            if ($deletePermanently) {
+                if ($message->attachment_path && ! Storage::disk('local')->delete($message->attachment_path)) {
+                    throw ValidationException::withMessages(['messageAction' => 'The file could not be deleted. Please try again.']);
+                }
+                $message->delete();
+
+                return;
+            }
+
+            $message->hiddenForUsers()->attach(Auth::id(), ['hidden_at' => now()]);
+            $message->todos()->where('visibility', 'personal')->where('user_id', Auth::id())->delete();
+        });
+
+        $this->resetPage();
+    }
+
+    public function addTodo(int $id, string $visibility): void
+    {
+        abort_unless(in_array($visibility, ['personal', 'private'], true), 422);
+        $conversation = $this->activeConversation();
+
+        DB::transaction(function () use ($conversation, $id, $visibility): void {
+            $message = $conversation->messages()->visibleTo(Auth::id())->lockForUpdate()->findOrFail($id);
+            $query = $message->todos()->where('visibility', $visibility);
+            if ($visibility === 'personal') {
+                $query->where('user_id', Auth::id());
+            }
+            $query->firstOrCreate(['visibility' => $visibility], ['user_id' => Auth::id()]);
+        });
+    }
+
+    public function toggleTodo(int $id): void
+    {
+        $todo = $this->activeTodo($id);
+        $todo->update(['completed_at' => $todo->completed_at ? null : now()]);
+    }
+
+    public function removeTodo(int $id): void
+    {
+        $this->activeTodo($id)->delete();
+        $this->resetPage();
+    }
+
+    private function activeTodo(int $id): MessageTodo
+    {
+        $conversation = $this->activeConversation();
+
+        return MessageTodo::visibleTo(Auth::id())
+            ->whereHas('message', fn ($query) => $query->where('conversation_id', $conversation->id)->visibleTo(Auth::id()))
+            ->findOrFail($id);
     }
 
     public function removeAttachment(): void
@@ -219,7 +283,8 @@ class Chat extends Component
         $messages = collect();
 
         if ($conversation) {
-            $query = $conversation->messages()->with('user')->orderByDesc('id');
+            $query = $conversation->messages()->visibleTo(Auth::id())
+                ->with(['user', 'todos' => fn ($todos) => $todos->visibleTo(Auth::id())->orderBy('id')])->orderByDesc('id');
             if ($this->mode === 'm1') {
                 $messages = $query->where('created_at', '>', now()->subSeconds(config('chat.disappear_after_seconds'))->format('Y-m-d H:i:s.u'))
                     ->get()->reverse();
@@ -228,6 +293,7 @@ class Chat extends Component
                     'media' => $query->whereNotNull('attachment_path'),
                     'links' => $query->whereNotNull('links'),
                     'pinned' => $query->whereNotNull('pinned_at'),
+                    'todos' => $query->whereHas('todos', fn ($todos) => $todos->visibleTo(Auth::id())),
                     default => null,
                 };
                 $history = $query->paginate(50);
@@ -238,7 +304,8 @@ class Chat extends Component
         return view('livewire.chat', [
             'conversations' => Conversation::forUser(Auth::id())
                 ->with(['participantOne', 'participantTwo'])
-                ->withMax('messages', 'created_at')->orderByDesc('messages_max_created_at')->orderByDesc('id')->get(),
+                ->withMax(['messages' => fn ($messages) => $messages->visibleTo(Auth::id())], 'created_at')
+                ->orderByDesc('messages_max_created_at')->orderByDesc('id')->get(),
             'conversation' => $conversation,
             'recipient' => $conversation?->otherParticipant(Auth::id()),
             'messages' => $messages,

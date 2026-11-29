@@ -13,6 +13,7 @@ class AttachmentController extends Controller
     public function __invoke(Request $request, Message $message): BinaryFileResponse
     {
         abort_unless(Conversation::forUser($request->user()->id)->whereKey($message->conversation_id)->exists(), 404);
+        abort_unless(Message::visibleTo($request->user()->id)->whereKey($message->id)->exists(), 404);
         abort_unless($message->attachment_path && Storage::disk('local')->exists($message->attachment_path), 404);
 
         $inline = $request->boolean('preview') && ($message->isImage()

@@ -3,8 +3,11 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[Fillable(['user_id', 'body', 'attachment_path', 'attachment_name', 'attachment_mime', 'attachment_size', 'links', 'pinned_at'])]
 class Message extends Model
@@ -29,6 +32,21 @@ class Message extends Model
     public function isImage(): bool
     {
         return in_array($this->attachment_mime, ['image/jpeg', 'image/png', 'image/gif', 'image/webp'], true);
+    }
+
+    public function scopeVisibleTo(Builder $query, int $userId): Builder
+    {
+        return $query->whereDoesntHave('hiddenForUsers', fn (Builder $users) => $users->whereKey($userId));
+    }
+
+    public function hiddenForUsers(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'message_user_states')->withPivot('hidden_at');
+    }
+
+    public function todos(): HasMany
+    {
+        return $this->hasMany(MessageTodo::class);
     }
 
     public function conversation(): BelongsTo

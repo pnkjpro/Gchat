@@ -30,13 +30,14 @@
             @if ($mode === 'm2')
                 <div class="shelf-heading"><div><span class="eyebrow">A FEW THINGS TO KEEP</span><h3>Your shelf</h3></div><button type="button" class="button" wire:click="concealHistory">Back to now <span aria-hidden="true">↗</span></button></div>
                 <nav class="library-tabs" aria-label="Saved items">
-                    @foreach (['history' => 'Conversation', 'media' => 'Media & files', 'links' => 'Links', 'pinned' => 'Pinned'] as $value => $label)<button type="button" wire:click="selectLibraryTab('{{ $value }}')" class="{{ $libraryTab === $value ? 'active' : '' }}" aria-pressed="{{ $libraryTab === $value ? 'true' : 'false' }}">{{ $label }}</button>@endforeach
+                    @foreach (['history' => 'Conversation', 'media' => 'Media & files', 'links' => 'Links', 'pinned' => 'Pinned', 'todos' => 'To-do'] as $value => $label)<button type="button" wire:click="selectLibraryTab('{{ $value }}')" class="{{ $libraryTab === $value ? 'active' : '' }}" aria-pressed="{{ $libraryTab === $value ? 'true' : 'false' }}">{{ $label }}</button>@endforeach
                 </nav>
             @else
                 <div class="now-bar"><span><span class="mode-dot"></span> In the moment</span><span>A little hello, here for {{ $lifetime }} seconds.</span></div>
             @endif
             <div wire:offline class="offline-notice" role="status">You’re offline. We’ll catch up when you reconnect.</div>
             @if ($notice)<div class="success-notice" role="status">{{ $notice }}</div>@endif
+            @error('messageAction')<div class="error-notice" role="alert">{{ $message }}</div>@enderror
             @error('nudge')<div class="error-notice" role="alert">{{ $message }}</div>@enderror
             <div class="message-scroller {{ $mode === 'm2' && $libraryTab === 'media' ? 'media-grid' : '' }}" wire:key="thread-{{ $conversationId }}-{{ $mode }}-{{ $libraryTab }}"
                 x-data="{ observer: null, destroy() { this.observer?.disconnect() } }"
@@ -47,7 +48,7 @@
                 @forelse ($messages as $message)
                     <x-message-card :message="$message" :mode="$mode" :lifetime="$lifetime" :tab="$libraryTab" />
                 @empty
-                    <div class="thread-empty"><span class="empty-illustration" aria-hidden="true">{{ ['history' => '“', 'media' => '▧', 'links' => '↗', 'pinned' => '◇'][$libraryTab] }}</span><h3>{{ ['history' => 'What’s on your mind?', 'media' => 'A little room for your favourites.', 'links' => 'Good finds belong here.', 'pinned' => 'Keep the good bits close.'][$libraryTab] }}</h3><p>{{ ['history' => 'Say hello, share something, or make the first move.', 'media' => 'Photos, videos and files you share will be collected here.', 'links' => 'Share a web link in a message and find it here later.', 'pinned' => 'Pin a message from your conversation to keep it here.'][$libraryTab] }}</p></div>
+                    <div class="thread-empty"><span class="empty-illustration" aria-hidden="true">{{ ['history' => '“', 'media' => '▧', 'links' => '↗', 'pinned' => '◇', 'todos' => '☐'][$libraryTab] }}</span><h3>{{ ['history' => 'What’s on your mind?', 'media' => 'A little room for your favourites.', 'links' => 'Good finds belong here.', 'pinned' => 'Keep the good bits close.', 'todos' => 'A little something to do.'][$libraryTab] }}</h3><p>{{ ['history' => 'Say hello, share something, or make the first move.', 'media' => 'Photos, videos and files you share will be collected here.', 'links' => 'Share a web link in a message and find it here later.', 'pinned' => 'Pin a message from your conversation to keep it here.', 'todos' => 'Use a message’s Actions to add a Personal or Private to-do. Personal is only yours; Private is shared in this chat.'][$libraryTab] }}</p></div>
                 @endforelse
             </div>
             <form wire:submit="sendMessage" class="composer" x-data="{ uploading: false, progress: 0 }" x-on:livewire-upload-start="uploading = true; progress = 0" x-on:livewire-upload-finish="uploading = false" x-on:livewire-upload-error="uploading = false" x-on:livewire-upload-cancel="uploading = false" x-on:livewire-upload-progress="progress = $event.detail.progress">
